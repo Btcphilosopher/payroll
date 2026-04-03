@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BTCFlowPayroll — Enterprise Crypto Payroll</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&family=Syncopate:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #07080d;
+    --surface:  #0e1018;
+    --card:     #13151f;
+    --border:   #1e2133;
+    --btc:      #f7931a;
+    --btc-dim:  #7a4a0d;
+    --ln:       #9945ff;
+    --ln-dim:   #3d1a7a;
+    --usdt:     #26a17b;
+    --usdt-dim: #0f4030;
+    --success:  #00d68f;
+    --danger:   #ff3d71;
+    --warn:     #ffaa00;
+    --text:     #e8ecf0;
+    --muted:    #5a6070;
+    --glow:     0 0 24px rgba(247,147,26,0.18);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 14px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid noise overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 999;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    position: fixed; left: 0; top: 0; bottom: 0; width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 0;
+    z-index: 100;
+  }
+  .logo {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-mark {
+    font-family: 'Syncopate', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--btc);
+    text-transform: uppercase;
+  }
+  .logo-sub {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-family: 'Space Mono', monospace;
+  }
+  .nav { flex: 1; padding: 12px 0; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 20px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(247,147,26,.05); }
+  .nav-item.active {
+    color: var(--btc);
+    border-left-color: var(--btc);
+    background: rgba(247,147,26,.08);
+  }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+  .sidebar-footer {
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+  }
+  .status-dot {
+    display: inline-block; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--success);
+    box-shadow: 0 0 6px var(--success);
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* ── Main ── */
+  .main {
+    margin-left: 220px;
+    padding: 28px 32px;
+    min-height: 100vh;
+  }
+
+  /* ── Page header ── */
+  .page-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 28px;
+  }
+  .page-title {
+    font-family: 'Syncopate', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .btc-ticker {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+  }
+  .btc-ticker .price { color: var(--btc); font-weight: 700; }
+
+  /* ── Stat cards ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--btc), transparent);
+    opacity: 0.6;
+  }
+  .stat-card.ln::after  { background: linear-gradient(90deg, var(--ln), transparent); }
+  .stat-card.usdt::after { background: linear-gradient(90deg, var(--usdt), transparent); }
+  .stat-card.warn::after { background: linear-gradient(90deg, var(--warn), transparent); }
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 8px;
+    font-family: 'Space Mono', monospace;
+  }
+  .stat-value {
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1;
+  }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Sections ── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title::before {
+    content: '';
+    display: inline-block; width: 3px; height: 12px;
+    background: var(--btc); border-radius: 2px;
+  }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; padding: 8px 12px;
+    font-size: 10px; font-family: 'Space Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 11px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(30,33,51,.6);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+
+  /* ── Badges ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 20px;
+    font-size: 10px; font-weight: 600;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .badge-btc    { background: rgba(247,147,26,.15); color: var(--btc); }
+  .badge-ln     { background: rgba(153,69,255,.15); color: var(--ln); }
+  .badge-usdt   { background: rgba(38,161,123,.15); color: var(--usdt); }
+  .badge-ok     { background: rgba(0,214,143,.12); color: var(--success); }
+  .badge-pending{ background: rgba(255,170,0,.12); color: var(--warn); }
+  .badge-fail   { background: rgba(255,61,113,.12); color: var(--danger); }
+  .badge-draft  { background: rgba(90,96,112,.15); color: var(--muted); }
+  .badge-approved { background: rgba(0,214,143,.12); color: var(--success); }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 18px; border-radius: 7px;
+    font-size: 13px; font-weight: 500;
+    cursor: pointer; border: none;
+    transition: all 0.15s; font-family: 'DM Sans', sans-serif;
+  }
+  .btn-primary {
+    background: var(--btc); color: #000; font-weight: 700;
+  }
+  .btn-primary:hover { background: #e87f10; box-shadow: var(--glow); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn-ghost:hover { border-color: var(--btc); color: var(--btc); }
+  .btn-success { background: var(--success); color: #000; font-weight: 700; }
+  .btn-danger  { background: var(--danger);  color: #fff; font-weight: 700; }
+  .btn-ln      { background: var(--ln); color: #fff; font-weight: 700; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+  /* ── Forms ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label {
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+  input, select, textarea {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--btc);
+    box-shadow: 0 0 0 2px rgba(247,147,26,.15);
+  }
+  select option { background: var(--surface); }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-size: 13px;
+    z-index: 9999;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(.34,1.56,.64,1);
+    max-width: 340px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-left: 3px solid var(--success); }
+  #toast.error   { border-left: 3px solid var(--danger); }
+  #toast.info    { border-left: 3px solid var(--btc); }
+
+  /* ── Multi-sig progress ── */
+  .msig-bar {
+    display: flex; gap: 6px; margin: 10px 0;
+  }
+  .msig-slot {
+    flex: 1; height: 6px; border-radius: 3px;
+    background: var(--border);
+    transition: background 0.3s;
+  }
+  .msig-slot.filled { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .msig-slot.needed { background: var(--warn); }
+
+  /* ── Loading ── */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(247,147,26,.2);
+    border-top-color: var(--btc);
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty-state {
+    text-align: center; padding: 40px;
+    color: var(--muted); font-size: 13px;
+  }
+  .mono { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); }
+  .amount-btc { color: var(--btc); font-family: 'Space Mono', monospace; }
+  .amount-ln  { color: var(--ln);  font-family: 'Space Mono', monospace; }
+  .amount-usdt{ color: var(--usdt);font-family: 'Space Mono', monospace; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">⚡ BTCFlow</div>
+    <div class="logo-sub">Payroll v1.0.0</div>
+  </div>
+  <div class="nav">
+    <div class="nav-item active" onclick="showSection('dashboard')">
+      <span class="nav-icon">◈</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="showSection('employees')">
+      <span class="nav-icon">⊞</span> Employees
+    </div>
+    <div class="nav-item" onclick="showSection('payroll')">
+      <span class="nav-icon">◎</span> Payroll Runs
+    </div>
+    <div class="nav-item" onclick="showSection('create')">
+      <span class="nav-icon">⊕</span> New Payroll
+    </div>
+    <div class="nav-item" onclick="showSection('add-employee')">
+      <span class="nav-icon">+</span> Add Employee
+    </div>
+  </div>
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>
+    <span style="font-size:11px;color:var(--muted);font-family:'Space Mono',monospace">Node Active</span>
+  </div>
+</nav>
+
+<main class="main">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-title" id="page-title">Dashboard</div>
+    <div class="btc-ticker">
+      ₿ <span class="price" id="btc-price">—</span>
+      <span style="color:var(--muted);font-size:10px">USD</span>
+    </div>
+  </div>
+
+  <!-- ── DASHBOARD ── -->
+  <section class="section active" id="section-dashboard">
+    <div class="stats-row" id="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Active Employees</div>
+        <div class="stat-value" id="stat-employees">—</div>
+        <div class="stat-sub">across all departments</div>
+      </div>
+      <div class="stat-card ln">
+        <div class="stat-label">Payroll Runs</div>
+        <div class="stat-value" id="stat-runs">—</div>
+        <div class="stat-sub">all time</div>
+      </div>
+      <div class="stat-card usdt">
+        <div class="stat-label">Total Disbursed</div>
+        <div class="stat-value" id="stat-total">—</div>
+        <div class="stat-sub">USD equivalent</div>
+      </div>
+      <div class="stat-card warn">
+        <div class="stat-label">Pending Runs</div>
+        <div class="stat-value" id="stat-pending">—</div>
+        <div class="stat-sub">awaiting approval</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Recent Payroll Runs</div>
+      <div id="recent-runs-table"></div>
+    </div>
+  </section>
+
+  <!-- ── EMPLOYEES ── -->
+  <section class="section" id="section-employees">
+    <div class="card">
+      <div class="card-title">Employee Registry</div>
+      <div id="employees-table"><div class="empty-state"><span class="spinner"></span></div></div>
+    </div>
+  </section>
+
+  <!-- ── PAYROLL RUNS ── -->
+  <section class="section" id="section-payroll">
+    <div class="card">
+      <div class="card-title">All Payroll Runs</div>
+      <div id="runs-table"><div class="empty-state"><span class="spinner"></span></div></div>
+    </div>
+
+    <!-- Run detail modal area -->
+    <div id="run-detail"></div>
+  </section>
+
+  <!-- ── CREATE PAYROLL ── -->
+  <section class="section" id="section-create">
+    <div class="card">
+      <div class="card-title">Create New Payroll Run</div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Payroll Label</label>
+          <input type="text" id="cr-label" placeholder="e.g. April 2025 Payroll"/>
+        </div>
+        <div class="form-group full">
+          <label>Notes</label>
+          <textarea id="cr-notes" rows="2" placeholder="Optional notes…"></textarea>
+        </div>
+        <div class="form-group full">
+          <label>Select Employees</label>
+          <div id="emp-checkboxes" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:4px"></div>
+        </div>
+      </div>
+      <div style="margin-top:18px;display:flex;align-items:center;gap:10px">
+        <button class="btn btn-primary" onclick="createPayroll()">⊕ Create Payroll Run</button>
+        <span id="cr-status" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+    </div>
+
+    <!-- Multi-sig approval panel -->
+    <div class="card" id="approval-panel" style="display:none">
+      <div class="card-title">Multi-Sig Approval — 2-of-3 Required</div>
+      <div id="approval-status-area"></div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="demoSign(0)">✍ Sign: Alice (CFO)</button>
+        <button class="btn btn-ghost btn-sm" onclick="demoSign(1)">✍ Sign: Bob (Treasurer)</button>
+        <button class="btn btn-ghost btn-sm" onclick="demoSign(2)">✍ Sign: Carol (CEO)</button>
+      </div>
+    </div>
+
+    <div class="card" id="execute-panel" style="display:none">
+      <div class="card-title">Execute Payroll</div>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:14px">
+        Payroll is approved and ready for broadcast. This will execute all payments simultaneously.
+      </p>
+      <button class="btn btn-success" onclick="executePayroll()" id="exec-btn">
+        ⚡ Broadcast All Payments
+      </button>
+    </div>
+
+    <div class="card" id="results-panel" style="display:none">
+      <div class="card-title">Execution Results</div>
+      <div id="results-content"></div>
+    </div>
+  </section>
+
+  <!-- ── ADD EMPLOYEE ── -->
+  <section class="section" id="section-add-employee">
+    <div class="card">
+      <div class="card-title">Register New Employee</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="ae-name" placeholder="Satoshi Nakamoto"/>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="ae-email" placeholder="satoshi@company.com"/>
+        </div>
+        <div class="form-group">
+          <label>Department</label>
+          <input type="text" id="ae-dept" placeholder="Engineering"/>
+        </div>
+        <div class="form-group">
+          <label>Role</label>
+          <input type="text" id="ae-role" placeholder="Senior Developer"/>
+        </div>
+        <div class="form-group">
+          <label>Monthly Salary (USD)</label>
+          <input type="number" id="ae-salary" placeholder="10000" min="1"/>
+        </div>
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select id="ae-method" onchange="toggleAddressFields()">
+            <option value="bitcoin">Bitcoin (On-chain)</option>
+            <option value="lightning">Lightning Network</option>
+            <option value="usdt_erc20">USDT (ERC-20)</option>
+            <option value="usdt_trc20">USDT (TRC-20)</option>
+          </select>
+        </div>
+        <div class="form-group full" id="ae-btc-field">
+          <label>Bitcoin Address</label>
+          <input type="text" id="ae-wallet" placeholder="bc1q…"/>
+        </div>
+        <div class="form-group full" id="ae-ln-field" style="display:none">
+          <label>Lightning Node Pubkey / LNURL</label>
+          <input type="text" id="ae-ln" placeholder="03a5e5…"/>
+        </div>
+        <div class="form-group full" id="ae-usdt-field" style="display:none">
+          <label>USDT Address</label>
+          <input type="text" id="ae-usdt" placeholder="0x742d… / TN3W4…"/>
+        </div>
+      </div>
+      <div style="margin-top:18px">
+        <button class="btn btn-primary" onclick="addEmployee()">⊕ Register Employee</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+const API = '';  // same origin
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.textContent.toLowerCase().includes(
+      name === 'add-employee' ? 'add' : name.split('-')[0]
+    )) n.classList.add('active');
+  });
+  const titles = {
+    dashboard: 'Dashboard', employees: 'Employees',
+    payroll: 'Payroll Runs', create: 'New Payroll Run',
+    'add-employee': 'Add Employee'
+  };
+  document.getElementById('page-title').textContent = titles[name] || name;
+  if (name === 'employees') loadEmployees();
+  if (name === 'payroll')   loadRuns();
+  if (name === 'create')    loadEmployeeCheckboxes();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type='info') {
+  const el = document.getElementById('toast');
+  const icons = { success: '✓', error: '✗', info: '⚡' };
+  el.className = `show ${type}`;
+  el.innerHTML = `<span style="font-size:16px">${icons[type]||'⚡'}</span><span>${msg}</span>`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ── Fetch helpers ─────────────────────────────────────────────────────────────
+async function api(path, method='GET', body) {
+  const opts = { method, headers: {'Content-Type':'application/json'} };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(API + '/api' + path, opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.detail || JSON.stringify(data));
+  return data;
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const s = await api('/stats');
+    document.getElementById('stat-employees').textContent = s.employees;
+    document.getElementById('stat-runs').textContent = s.total_runs;
+    document.getElementById('stat-total').textContent = '$' + s.total_paid_usd.toLocaleString('en-US',{maximumFractionDigits:0});
+    document.getElementById('stat-pending').textContent = s.pending_runs;
+    document.getElementById('btc-price').textContent = '$' + s.btc_usd.toLocaleString('en-US',{maximumFractionDigits:0});
+  } catch(e) { console.error(e); }
+}
+
+async function loadRecentRuns() {
+  try {
+    const runs = await api('/payroll/runs');
+    const el = document.getElementById('recent-runs-table');
+    if (!runs.length) { el.innerHTML = '<div class="empty-state">No payroll runs yet — create one to get started.</div>'; return; }
+    el.innerHTML = runsTable(runs.slice(0, 5));
+  } catch(e) {}
+}
+
+function statusBadge(s) {
+  const map = {
+    draft:'badge-draft', pending:'badge-pending', approved:'badge-approved',
+    executing:'badge-pending', completed:'badge-ok', failed:'badge-fail'
+  };
+  return `<span class="badge ${map[s]||''}">${s}</span>`;
+}
+
+function methodBadge(m) {
+  const map = { bitcoin:'badge-btc', lightning:'badge-ln', usdt_erc20:'badge-usdt', usdt_trc20:'badge-usdt' };
+  const labels = { bitcoin:'₿ BTC', lightning:'⚡ LN', usdt_erc20:'◈ USDT ERC', usdt_trc20:'◈ USDT TRC' };
+  return `<span class="badge ${map[m]||''}">${labels[m]||m}</span>`;
+}
+
+function runsTable(runs) {
+  return `<table>
+    <thead><tr>
+      <th>#</th><th>Label</th><th>Status</th>
+      <th>Total USD</th><th>Employees</th><th>Approvals</th><th>Created</th>
+    </tr></thead>
+    <tbody>${runs.map(r => `<tr onclick="viewRun(${r.id})" style="cursor:pointer">
+      <td class="mono">#${r.id}</td>
+      <td>${r.label}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>$${r.total_usd.toLocaleString('en-US',{maximumFractionDigits:2})}</td>
+      <td>${r.payments}</td>
+      <td>${r.approvals}/3</td>
+      <td class="mono">${new Date(r.created_at).toLocaleDateString()}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+// ── Employees ─────────────────────────────────────────────────────────────────
+async function loadEmployees() {
+  try {
+    const emps = await api('/employees');
+    const el = document.getElementById('employees-table');
+    if (!emps.length) { el.innerHTML = '<div class="empty-state">No employees registered yet.</div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Role</th><th>Method</th><th>Salary/mo</th></tr></thead>
+      <tbody>${emps.map(e => `<tr>
+        <td class="mono">${e.id}</td>
+        <td><strong>${e.name}</strong><br/><span class="mono" style="font-size:10px">${e.email}</span></td>
+        <td>${e.department||'—'}</td>
+        <td>${e.role||'—'}</td>
+        <td>${methodBadge(e.payment_preference)}</td>
+        <td class="amount-btc">$${e.salary_usd.toLocaleString()}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch(e) { toast('Failed to load employees', 'error'); }
+}
+
+// ── Runs ──────────────────────────────────────────────────────────────────────
+async function loadRuns() {
+  try {
+    const runs = await api('/payroll/runs');
+    const el = document.getElementById('runs-table');
+    if (!runs.length) { el.innerHTML = '<div class="empty-state">No payroll runs yet.</div>'; return; }
+    el.innerHTML = runsTable(runs);
+  } catch(e) {}
+}
+
+async function viewRun(id) {
+  try {
+    const r = await api(`/payroll/${id}/status`);
+    showSection('payroll');
+    const el = document.getElementById('run-detail');
+    const filled = r.approvals.length;
+    const slots = Array(3).fill(0).map((_,i) =>
+      `<div class="msig-slot ${i < filled ? 'filled' : (i < 2 ? 'needed' : '')}"></div>`
+    ).join('');
+
+    el.innerHTML = `<div class="card" style="border-color:var(--btc)">
+      <div class="card-title">Run #${r.run_id} — ${r.label}</div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:16px">
+        <div><div class="stat-label">Status</div>${statusBadge(r.status)}</div>
+        <div><div class="stat-label">Total USD</div><span class="amount-btc">$${r.total_usd.toLocaleString()}</span></div>
+        <div><div class="stat-label">BTC Rate</div><span class="mono">$${r.btc_rate.toLocaleString()}</span></div>
+        <div><div class="stat-label">Created</div><span class="mono">${new Date(r.created_at).toLocaleString()}</span></div>
+      </div>
+      <div style="margin-bottom:12px">
+        <div class="stat-label">Multi-Sig Approvals (${filled}/3)</div>
+        <div class="msig-bar">${slots}</div>
+        ${r.approvals.map(a => `<span class="badge badge-ok" style="margin-right:4px">✓ ${a.approver}</span>`).join('')}
+      </div>
+      <table>
+        <thead><tr><th>Employee</th><th>USD</th><th>Crypto Amount</th><th>Method</th><th>Status</th><th>Tx ID</th></tr></thead>
+        <tbody>${r.payments.map(p => `<tr>
+          <td>${p.employee}</td>
+          <td>$${p.usd.toLocaleString()}</td>
+          <td class="amount-btc">${p.crypto.toFixed(8)} ${p.currency === 'lightning' || p.currency === 'bitcoin' ? 'BTC' : 'USDT'}</td>
+          <td>${methodBadge(p.currency)}</td>
+          <td>${statusBadge(p.status)}</td>
+          <td class="mono" style="font-size:10px">${p.tx_id ? p.tx_id.slice(0,16)+'…' : '—'}</td>
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+  } catch(e) { toast('Failed to load run', 'error'); }
+}
+
+// ── Create Payroll ────────────────────────────────────────────────────────────
+let currentRunId = null;
+
+async function loadEmployeeCheckboxes() {
+  try {
+    const emps = await api('/employees');
+    const el = document.getElementById('emp-checkboxes');
+    el.innerHTML = emps.map(e => `
+      <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:6px;cursor:pointer">
+        <input type="checkbox" value="${e.id}" style="width:auto;accent-color:var(--btc)"/>
+        <div>
+          <div style="font-size:13px">${e.name}</div>
+          <div style="font-size:10px;color:var(--muted)">${methodBadge(e.payment_preference)} $${e.salary_usd.toLocaleString()}/mo</div>
+        </div>
+      </label>`).join('');
+  } catch(e) {}
+}
+
+async function createPayroll() {
+  const label = document.getElementById('cr-label').value.trim();
+  const notes = document.getElementById('cr-notes').value.trim();
+  const ids = [...document.querySelectorAll('#emp-checkboxes input:checked')].map(i => +i.value);
+  if (!label) { toast('Please enter a payroll label', 'error'); return; }
+  if (!ids.length) { toast('Select at least one employee', 'error'); return; }
+
+  try {
+    document.getElementById('cr-status').innerHTML = '<span class="spinner"></span> Creating…';
+    const r = await api('/payroll/create', 'POST', { label, employee_ids: ids, notes });
+    currentRunId = r.run_id;
+    document.getElementById('cr-status').textContent = '';
+    toast(`Run #${r.run_id} created — $${r.total_usd.toLocaleString()} for ${ids.length} employees`, 'success');
+
+    // Show approval panel
+    document.getElementById('approval-panel').style.display = 'block';
+    document.getElementById('execute-panel').style.display = 'none';
+    document.getElementById('results-panel').style.display = 'none';
+    updateApprovalStatus(r.run_id, 0);
+  } catch(e) {
+    document.getElementById('cr-status').textContent = '';
+    toast(e.message, 'error');
+  }
+}
+
+async function demoSign(idx) {
+  if (!currentRunId) { toast('Create a payroll run first', 'error'); return; }
+  try {
+    const r = await api('/multisig/demo-sign', 'POST', { run_id: currentRunId, approver_index: idx });
+    toast(`✓ ${['Alice','Bob','Carol'][idx]} approved (${r.valid_count}/3)`, 'success');
+    updateApprovalStatus(currentRunId, r.valid_count);
+    if (r.approved) {
+      document.getElementById('execute-panel').style.display = 'block';
+    }
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function updateApprovalStatus(runId, count) {
+  const el = document.getElementById('approval-status-area');
+  const slots = Array(3).fill(0).map((_,i) =>
+    `<div class="msig-slot ${i < count ? 'filled' : (i < 2 ? 'needed' : '')}"></div>`
+  ).join('');
+  el.innerHTML = `
+    <div class="msig-bar">${slots}</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px">
+      ${count >= 2
+        ? `<span style="color:var(--success)">✓ Threshold met — ready to execute</span>`
+        : `${count}/3 approvals — need ${2-count} more`}
+    </div>`;
+}
+
+async function executePayroll() {
+  if (!currentRunId) return;
+  const btn = document.getElementById('exec-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Broadcasting…';
+  try {
+    const r = await api('/payroll/execute', 'POST', { run_id: currentRunId });
+    btn.innerHTML = '✓ Done';
+    toast(`Payroll executed: ${r.success} confirmed, ${r.failed} failed`, r.failed === 0 ? 'success' : 'error');
+
+    // Show results
+    const panel = document.getElementById('results-panel');
+    panel.style.display = 'block';
+    const run = await api(`/payroll/${currentRunId}/status`);
+    document.getElementById('results-content').innerHTML = `
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px">
+        <div class="stat-card" style="flex:1;min-width:120px">
+          <div class="stat-label">Confirmed</div>
+          <div class="stat-value" style="color:var(--success)">${r.success}</div>
+        </div>
+        <div class="stat-card" style="flex:1;min-width:120px">
+          <div class="stat-label">Failed</div>
+          <div class="stat-value" style="color:var(--danger)">${r.failed}</div>
+        </div>
+        <div class="stat-card" style="flex:1;min-width:120px">
+          <div class="stat-label">Total Disbursed</div>
+          <div class="stat-value amount-btc">$${r.total_usd.toLocaleString()}</div>
+        </div>
+      </div>
+      <table><thead><tr><th>Employee</th><th>Amount</th><th>Method</th><th>Status</th><th>Tx ID</th></tr></thead>
+      <tbody>${run.payments.map(p => `<tr>
+        <td>${p.employee}</td>
+        <td class="amount-btc">${p.currency.includes('usdt') ? '$' : '₿ '}${p.crypto.toFixed(8)}</td>
+        <td>${methodBadge(p.currency)}</td>
+        <td>${statusBadge(p.status)}</td>
+        <td class="mono" style="font-size:10px">${p.tx_id ? p.tx_id.slice(0,20)+'…' : '—'}</td>
+      </tr>`).join('')}</tbody></table>`;
+    loadStats();
+  } catch(e) {
+    btn.disabled = false;
+    btn.innerHTML = '⚡ Broadcast All Payments';
+    toast(e.message, 'error');
+  }
+}
+
+// ── Add Employee ──────────────────────────────────────────────────────────────
+function toggleAddressFields() {
+  const m = document.getElementById('ae-method').value;
+  document.getElementById('ae-btc-field').style.display  = m === 'bitcoin'   ? 'block' : 'none';
+  document.getElementById('ae-ln-field').style.display   = m === 'lightning' ? 'block' : 'none';
+  document.getElementById('ae-usdt-field').style.display = m.startsWith('usdt') ? 'block' : 'none';
+}
+
+async function addEmployee() {
+  const method = document.getElementById('ae-method').value;
+  const payload = {
+    name:               document.getElementById('ae-name').value.trim(),
+    email:              document.getElementById('ae-email').value.trim(),
+    department:         document.getElementById('ae-dept').value.trim() || null,
+    role:               document.getElementById('ae-role').value.trim() || null,
+    salary_usd:         parseFloat(document.getElementById('ae-salary').value) || 0,
+    payment_preference: method,
+    wallet_address:     document.getElementById('ae-wallet').value.trim() || null,
+    lightning_node:     document.getElementById('ae-ln').value.trim() || null,
+    usdt_address:       document.getElementById('ae-usdt').value.trim() || null,
+  };
+  if (!payload.name || !payload.email || !payload.salary_usd) {
+    toast('Name, email, and salary are required', 'error'); return;
+  }
+  try {
+    const emp = await api('/employees', 'POST', payload);
+    toast(`Employee ${emp.name} added (ID #${emp.id})`, 'success');
+    // Clear form
+    ['ae-name','ae-email','ae-dept','ae-role','ae-salary','ae-wallet','ae-ln','ae-usdt']
+      .forEach(id => { document.getElementById(id).value = ''; });
+    loadStats();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(async () => {
+  await loadStats();
+  await loadRecentRuns();
+  setInterval(loadStats, 30000);   // refresh stats every 30s
+})();
+</script>
+</body>
+</html>
